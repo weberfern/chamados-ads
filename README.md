@@ -17,10 +17,16 @@ Primeiro instale o `uv` (caso ainda não esteja disponível no ambiente):
 pip install uv
 ```
 
-Na raiz do repositório, sincronize o ambiente virtual e instale exatamente as versões travadas em `uv.lock`:
+Na raiz do repositório, sincronize o ambiente virtual e instale exatamente as versões travadas em `uv.lock` (incluindo `flask` e `flasgger`):
 
 ```bash
 uv sync --locked
+```
+
+Caso precise adicionar o `flasgger` manualmente ao projeto:
+
+```bash
+uv add flasgger
 ```
 
 ### 3.2. Executar a aplicação
@@ -29,6 +35,14 @@ No GitHub Codespaces, inicie o servidor Flask expondo na porta `5000`:
 ```bash
 uv run flask --app app run --host=0.0.0.0 --port=5000
 ```
+
+### 3.3. Documentação Interativa (Swagger UI)
+Com o servidor em execução, acesse a interface do Flasgger no navegador:
+
+- **Swagger UI:** `http://localhost:5000/apidocs`
+- **Especificação OpenAPI (Swagger 2.0):** `http://localhost:5000/apispec_1.json`
+
+*(No GitHub Codespaces, basta adicionar `/apidocs` ao final da URL encaminhada da porta `5000`.)*
 
 ---
 
@@ -98,5 +112,64 @@ Caso o ID não exista, a API retorna `404 Not Found`:
 ```json
 {
   "mensagem": "Chamado não encontrado"
+}
+```
+
+---
+
+### Semana 03 — Atualização, Remoção e Documentação Swagger (`semana-03`)
+- **Tag:** [`semana-03`](https://github.com/weberfern/chamados-ads/tree/semana-03)
+- **Escopo:** Conclusão do CRUD em memória com a implementação das rotas de atualização (`PUT`) e remoção (`DELETE`) de chamados por identificador, além da documentação interativa de todas as rotas da API utilizando **Flasgger (Swagger 2.0)**.
+
+#### Novos endpoints implementados
+| Método | Rota | Descrição | Status de Retorno |
+| :--- | :--- | :--- | :--- |
+| `PUT` | `/chamados/{id}` | Atualiza os dados de um chamado existente pelo identificador | `200 OK` ou `404 Not Found` |
+| `DELETE` | `/chamados/{id}` | Remove um chamado existente pelo identificador | `200 OK` ou `404 Not Found` |
+
+#### Exemplo de atualização (`PUT /chamados/{id}`)
+```bash
+curl -i -X PUT http://localhost:5000/chamados/1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Impressora sem conexão",
+    "descricao": "Cabo de rede substituído.",
+    "solicitante": "Ana",
+    "prioridade": "media",
+    "status": "em andamento"
+  }'
+```
+
+**Resposta esperada (`200 OK` — `Content-Type: application/json`):**
+```json
+{
+  "message": "Chamado atualizado",
+  "chamado": {
+    "id": 1,
+    "titulo": "Impressora sem conexão",
+    "descricao": "Cabo de rede substituído.",
+    "solicitante": "Ana",
+    "prioridade": "media",
+    "status": "em andamento"
+  }
+}
+```
+
+#### Exemplo de remoção (`DELETE /chamados/{id}`)
+```bash
+curl -i -X DELETE http://localhost:5000/chamados/1
+```
+
+**Resposta esperada (`200 OK` — `Content-Type: application/json`):**
+```json
+{
+  "message": "Chamado deletado"
+}
+```
+
+Caso o ID informado no `PUT` ou `DELETE` não exista, a API retorna `404 Not Found`:
+```json
+{
+  "message": "Chamado não encontrado"
 }
 ```
