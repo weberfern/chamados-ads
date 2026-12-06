@@ -17,7 +17,6 @@ swagger = Swagger(app, template={
 """
 VARIÁVEIS PARA SALVAR OS DADOS DOS CHAMADOS -- TEMPORÁRIO
 """
-
 chamados = []
 proximo_id = 1
 
@@ -29,111 +28,118 @@ def inicio():
     """Rota Inicial
     Verifica se a API está em funcionamento.
     ---
+    tags:
+      - Status
     responses:
       200:
         description: API em funcionamento
     """
     return {
-        "message": "API de chamados em funcionamento"
-    }
+        "mensagem": "API de chamados em funcionamento"
+    }, 200
+
 
 @app.post("/chamados")
 def create_chamado():
     """Cadastrar Chamado
-    Essa rota cadastra os chamados na API.
+    Essa rota cadastra um novo chamado na API.
     ---
+    tags:
+      - Chamados
     parameters:
       - name: dados
         in: body
         required: true
         schema:
-            type: object
-            required: [titulo, descricao, solicitante, prioridade]
-            properties:
-                titulo:
-                    type: string
-                    example: Impressora sem conexão
-                descricao:
-                    type: string
-                    example: A impressora não aparece na rede.
-                solicitante:
-                    type: string
-                    example: Ana
-                prioridade:
-                    type: string
-                    example: media
+          type: object
+          required: [titulo, descricao, solicitante, prioridade]
+          properties:
+            titulo:
+              type: string
+              example: Impressora sem conexão
+            descricao:
+              type: string
+              example: A impressora do laboratório não aparece na rede.
+            solicitante:
+              type: string
+              example: Ana
+            prioridade:
+              type: string
+              example: media
     responses:
       201:
-        description: Chamado criado
+        description: Chamado criado com sucesso
     """
-
-    #declara as variáveis globais
     global chamados, proximo_id
 
-    #obtém o conteúdo enviado via POST
     chamado = request.get_json()
-    #adiciona o ID ao chamado
     chamado["id"] = proximo_id
-    #cria os chamados com status aberto
     chamado["status"] = "aberto"
 
-    #adiciona o chamado à lista de chamados
     chamados.append(chamado)
-    #incrementa o próximo ID
     proximo_id += 1
 
     return chamado, 201
 
+
 @app.get("/chamados")
 def read_chamados():
     """Listar Chamados Cadastrados
-        Essa rota lista os chamados cadastrados na API.
-        ---
-        responses:
-          200:
-            description: Lista de chamados cadastrados
-            examples:
-              application/json:
-                - id: 1
-                  titulo: Impressora sem conexão
-                  descricao: A impressora não aparece na rede.
-                  solicitante: Ana
-                  prioridade: media
-                  status: aberto
-        """
+    Essa rota lista todos os chamados cadastrados na API.
+    ---
+    tags:
+      - Chamados
+    responses:
+      200:
+        description: Lista de chamados cadastrados
+        examples:
+          application/json:
+            - id: 1
+              titulo: Impressora sem conexão
+              descricao: A impressora do laboratório não aparece na rede.
+              solicitante: Ana
+              prioridade: media
+              status: aberto
+    """
     global chamados
     return chamados, 200
+
 
 @app.get("/chamados/<int:chamado_id>")
 def read_chamado_by_id(chamado_id):
     """Obter Chamado pelo ID
-        Essa rota lista os chamados na API com o ID especificado.
-        ---
-        parameters:
-          - name: chamado_id
-            in: path
-            type: integer
-            required: true
-            description: ID do chamado
-        responses:
-            200:
-                description: Chamado encontrado
-            404:
-                description: Chamado não encontrado
-        """
+    Essa rota retorna o chamado com o ID especificado.
+    ---
+    tags:
+      - Chamados
+    parameters:
+      - name: chamado_id
+        in: path
+        type: integer
+        required: true
+        description: ID do chamado
+    responses:
+      200:
+        description: Chamado encontrado
+      404:
+        description: Chamado não encontrado
+    """
     for chamado in chamados:
         if chamado["id"] == chamado_id:
             return chamado, 200
 
     return {
-        "message": "Chamado não encontrado"
+        "mensagem": "Chamado não encontrado"
     }, 404
+
 
 @app.put("/chamados/<int:chamado_id>")
 def update_chamado(chamado_id):
     """Atualizar Chamado pelo ID
-    Essa rota atualiza o chamado com o ID especificado.
+    Essa rota atualiza o chamado com o ID especificado, preservando o ID.
     ---
+    tags:
+      - Chamados
     parameters:
       - name: chamado_id
         in: path
@@ -158,38 +164,35 @@ def update_chamado(chamado_id):
               example: Ana
             prioridade:
               type: string
-              example: media
+              example: alta
             status:
               type: string
               example: em andamento
     responses:
       200:
-        description: Chamado atualizado
+        description: Chamado atualizado com sucesso
       404:
         description: Chamado não encontrado
     """
-    # 1 - Localizar o chamado que o usuário deseja atualizar
     for indice, chamado in enumerate(chamados):
         if chamado["id"] == chamado_id:
-            # 2 - Obter os dados do cliente
             dados = request.get_json()
-
-            # 3 - Atualizar as informações
             dados["id"] = chamado_id
             chamados[indice] = dados
+            return dados, 200
 
-            # 4 - Retornar o resultado para o cliente
-            return {
-                "message": "Chamado atualizado",
-                "chamado": dados
-            }, 200
-    return {"message": "Chamado não encontrado"}, 404
+    return {
+        "mensagem": "Chamado não encontrado"
+    }, 404
+
 
 @app.delete("/chamados/<int:chamado_id>")
 def delete_chamado(chamado_id):
     """Deletar Chamado pelo ID
     Essa rota remove o chamado com o ID especificado.
     ---
+    tags:
+      - Chamados
     parameters:
       - name: chamado_id
         in: path
@@ -197,19 +200,16 @@ def delete_chamado(chamado_id):
         required: true
         description: ID do chamado
     responses:
-      200:
-        description: Chamado deletado
+      204:
+        description: Chamado removido com sucesso (sem corpo)
       404:
         description: Chamado não encontrado
     """
-    # 1 - Localizar o chamado que o usuário deseja deletar
     for indice, chamado in enumerate(chamados):
         if chamado["id"] == chamado_id:
-            # 2 - Deletar o chamado da lista
             chamados.pop(indice)
+            return "", 204
 
-            # 3 - Retornar o resultado para o cliente
-            return {
-                "message": "Chamado deletado"
-            }, 200
-    return {"message": "Chamado não encontrado"}, 404
+    return {
+        "mensagem": "Chamado não encontrado"
+    }, 404
