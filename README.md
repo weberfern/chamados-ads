@@ -1,23 +1,22 @@
-# API de Chamados de Suporte — ADS0021
+# API de Chamados de Suporte — Semana 03
 
 ## 1. Identificação do Estudante
 - **Nome completo:** Weber Fernandes da Silva
 - **Matrícula:** 2025019356
-- **Disciplina:** [ADS0021] Programação para Web (UFCA)
+- **Disciplina:** [ADS0021] Programação para Web
+- **Entrega:** Tag `semana-03`
 
 ## 2. Objetivo do Projeto
-Desenvolver de forma incremental uma API Web REST em Python com Flask para gerenciamento de chamados de suporte de TI, utilizando `uv` para gerenciamento de ambiente e dependências.
+Evoluir a API Web em Python com Flask para completar as operações de CRUD em memória, implementando a **atualização (`PUT`)** e a **remoção (`DELETE`)** de chamados por identificador, além de adicionar **documentação interativa com Swagger (Flasgger)** para todas as rotas da aplicação e registrar os testes manuais em `TESTES.md`.
 
-## 3. Como Instalar e Executar
-
-### 3.1. Instalar as dependências
-Primeiro instale o `uv` (caso ainda não esteja disponível no ambiente):
+## 3. Como Instalar as Dependências
+Primeiro instale o `uv`:
 
 ```bash
 pip install uv
 ```
 
-Na raiz do repositório, sincronize o ambiente virtual e instale exatamente as versões travadas em `uv.lock` (incluindo `flask` e `flasgger`):
+Com o `uv` instalado e na raiz do repositório, execute o comando abaixo para criar o ambiente virtual e instalar exatamente as versões travadas em `uv.lock` (incluindo `flask` e `flasgger`):
 
 ```bash
 uv sync --locked
@@ -29,60 +28,71 @@ Caso precise adicionar o `flasgger` manualmente ao projeto:
 uv add flasgger
 ```
 
-### 3.2. Executar a aplicação
+## 4. Como Executar a Aplicação
 No GitHub Codespaces, inicie o servidor Flask expondo na porta `5000`:
 
 ```bash
 uv run flask --app app run --host=0.0.0.0 --port=5000
 ```
 
-### 3.3. Documentação Interativa (Swagger UI)
-Com o servidor em execução, acesse a interface do Flasgger no navegador:
+## 5. Documentação Interativa (Swagger / Flasgger)
+Com o servidor em execução, acesse a interface do Swagger UI no navegador:
 
 - **Swagger UI:** `http://localhost:5000/apidocs`
 - **Especificação OpenAPI (Swagger 2.0):** `http://localhost:5000/apispec_1.json`
 
 *(No GitHub Codespaces, basta adicionar `/apidocs` ao final da URL encaminhada da porta `5000`.)*
 
----
+## 6. Endpoints Disponíveis
 
-## 4. Evolução do Projeto por Semana
+| Método | Rota | Descrição | Status de Retorno |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | Verifica se a API está em funcionamento | `200 OK` |
+| `POST` | `/chamados` | Cadastra um novo chamado em memória com `id` único e `status` `"aberto"` | `201 Created` |
+| `GET` | `/chamados` | Lista todos os chamados cadastrados (`[]` quando vazio) | `200 OK` |
+| `GET` | `/chamados/{id}` | Consulta um chamado específico pelo identificador | `200 OK` ou `404 Not Found` |
+| `PUT` | `/chamados/{id}` | Atualiza os dados de um chamado existente pelo identificador | `200 OK` ou `404 Not Found` |
+| `DELETE` | `/chamados/{id}` | Remove um chamado existente pelo identificador | `204 No Content` ou `404 Not Found` |
 
-### Semana 01 — Estrutura Inicial da API (`semana-01`)
-- **Tag:** [`semana-01`](https://github.com/weberfern/chamados-ads/tree/semana-01)
-- **Escopo:** Configuração do projeto Python com Flask e `uv`, definição do `.gitignore` e criação da rota inicial `GET /`.
+## 7. Exemplos de Uso e Testes
 
-#### Teste da rota inicial
+### Atualizar um chamado (`PUT /chamados/{id}`)
 ```bash
-curl -i http://localhost:5000/
+curl -i -X PUT http://localhost:5000/chamados/1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Impressora sem conexão",
+    "descricao": "Cabo de rede substituído.",
+    "solicitante": "Ana",
+    "prioridade": "alta",
+    "status": "em andamento"
+  }'
 ```
 
 **Resposta esperada (`200 OK` — `Content-Type: application/json`):**
 ```json
 {
-  "mensagem": "API de chamados em funcionamento"
+  "id": 1,
+  "titulo": "Impressora sem conexão",
+  "descricao": "Cabo de rede substituído.",
+  "solicitante": "Ana",
+  "prioridade": "alta",
+  "status": "em andamento"
 }
 ```
 
----
-
-### Semana 02 — Cadastro, Listagem e Consulta de Chamados (`semana-02`)
-- **Tag:** [`semana-02`](https://github.com/weberfern/chamados-ads/tree/semana-02)
-- **Escopo:** Implementação do cadastro, listagem e consulta de chamados por identificador utilizando armazenamento em memória (sem banco de dados nesta etapa).
-
-#### Endpoints disponíveis
-| Método | Rota | Descrição | Status de Retorno |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/` | Verifica se a API está em funcionamento | `200 OK` |
-| `POST` | `/chamados` | Cadastra um novo chamado com `id` único e `status` `"aberto"` | `201 Created` |
-| `GET` | `/chamados` | Lista todos os chamados cadastrados (`[]` quando vazio) | `200 OK` |
-| `GET` | `/chamados/{id}` | Consulta um chamado específico pelo identificador | `200 OK` ou `404 Not Found` |
-
-#### Exemplo de cadastro (`POST /chamados`)
+### Remover um chamado (`DELETE /chamados/{id}`)
 ```bash
-curl -i -X POST http://localhost:5000/chamados \
-  -H "Content-Type: application/json" \
-  -d '{
-    "titulo": "Impressora sem conexão",
-    "descricao": "A impressora do laboratório não aparece na rede.",
-    "sol
+curl -i -X DELETE http://localhost:5000/chamados/1
+```
+
+**Resposta esperada:**
+- Status HTTP: `204 No Content` (sem corpo de resposta).
+
+### Chamado inexistente (`PUT` ou `DELETE`)
+Caso o ID informado não exista, a API retorna `404 Not Found`:
+```json
+{
+  "mensagem": "Chamado não encontrado"
+}
+```
