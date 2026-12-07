@@ -85,4 +85,84 @@ curl -i -X POST http://localhost:5000/chamados \
   -d '{
     "titulo": "Impressora sem conexão",
     "descricao": "A impressora do laboratório não aparece na rede.",
-    "sol
+    "solicitante": "Ana",
+    "prioridade": "media"
+  }'
+```
+
+**Resposta esperada (`201 Created` — `Content-Type: application/json`):**
+```json
+{
+  "id": 1,
+  "titulo": "Impressora sem conexão",
+  "descricao": "A impressora do laboratório não aparece na rede.",
+  "solicitante": "Ana",
+  "prioridade": "media",
+  "status": "aberto"
+}
+```
+
+#### Exemplos de consulta (`GET /chamados` e `GET /chamados/{id}`)
+```bash
+curl -i http://localhost:5000/chamados
+curl -i http://localhost:5000/chamados/1
+```
+
+Caso o ID não exista, a API retorna `404 Not Found`:
+```json
+{
+  "mensagem": "Chamado não encontrado"
+}
+```
+
+---
+
+### Semana 03 — Atualização, Remoção e Documentação Swagger (`semana-03`)
+- **Tag:** [`semana-03`](https://github.com/weberfern/chamados-ads/tree/semana-03)
+- **Escopo:** Conclusão do CRUD em memória com a implementação das rotas de atualização (`PUT`) e remoção (`DELETE`) de chamados por identificador, documentação interativa de todas as rotas com **Flasgger (Swagger 2.0)** e registro dos testes manuais em [`TESTES.md`](TESTES.md).
+
+#### Novos endpoints implementados
+| Método | Rota | Descrição | Status de Retorno |
+| :--- | :--- | :--- | :--- |
+| `PUT` | `/chamados/{id}` | Atualiza os dados de um chamado existente pelo identificador | `200 OK` ou `404 Not Found` |
+| `DELETE` | `/chamados/{id}` | Remove um chamado existente pelo identificador | `204 No Content` ou `404 Not Found` |
+
+#### Exemplo de atualização (`PUT /chamados/{id}`)
+```bash
+curl -i -X PUT http://localhost:5000/chamados/1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Impressora sem conexão",
+    "descricao": "Cabo de rede substituído.",
+    "solicitante": "Ana",
+    "prioridade": "alta",
+    "status": "em andamento"
+  }'
+```
+
+**Resposta esperada (`200 OK` — `Content-Type: application/json`):**
+```json
+{
+  "id": 1,
+  "titulo": "Impressora sem conexão",
+  "descricao": "Cabo de rede substituído.",
+  "solicitante": "Ana",
+  "prioridade": "alta",
+  "status": "em andamento"
+}
+```
+
+#### Exemplo de remoção (`DELETE /chamados/{id}`)
+```bash
+curl -i -X DELETE http://localhost:5000/chamados/1
+```
+
+**Resposta esperada:**
+- Status HTTP: `204 No Content` (sem corpo de resposta).
+
+Caso o ID informado no `PUT` ou `DELETE` não exista, a API retorna `404 Not Found`:
+```json
+{
+  "mensagem": "Chamado não encontrado"
+}
+```
