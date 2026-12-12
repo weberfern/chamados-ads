@@ -1,28 +1,38 @@
+from pathlib import Path
 from flask import Flask, request
 from flasgger import Swagger
+from db import get_db, init_app
 
-# Criando a aplicação flask, ou seja, nossa API
 app = Flask(__name__)
 
-# Criando a interface da documentação da nossa API
+# Criar pasta instance para salvar o BD
+Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+app.config["DATABASE"] = Path(app.instance_path) / "chamados.sqlite"
+init_app(app)
+
+# Documentação Swagger 2.0 com Flasgger
 swagger = Swagger(app, template={
     "swagger": "2.0",
     "info": {
         "title": "API de Chamados",
-        "version": "0.1",
-        "description": "Projeto da disciplina ADS0021"
+        "version": "0.2",
+        "description": "Projeto da disciplina ADS0021 — CRUD persistido em SQLite"
     }
 })
 
-"""
-VARIÁVEIS PARA SALVAR OS DADOS DOS CHAMADOS -- TEMPORÁRIO
-"""
-chamados = []
-proximo_id = 1
 
-"""
-ROTAS DA APLICAÇÃO
-"""
+def validar_dados(dados, campos):
+    if not isinstance(dados, dict):
+        return "Envie um objeto JSON"
+    for campo in campos:
+        valor = dados.get(campo, None)
+        if valor is None:
+            return f"Campo '{campo}' é obrigatório"
+        if not isinstance(valor, str) or not valor.strip():
+            return f"Campo '{campo}' é obrigatório e deve ser uma string não vazia"
+    return None
+
+
 @app.get("/")
 def inicio():
     """Rota Inicial
@@ -42,7 +52,7 @@ def inicio():
 @app.post("/chamados")
 def create_chamado():
     """Cadastrar Chamado
-    Essa rota cadastra um novo chamado na API.
+    Essa rota cadastra um novo chamado no banco de dados SQLite.
     ---
     tags:
       - Chamados
@@ -69,23 +79,40 @@ def create_chamado():
     responses:
       201:
         description: Chamado criado com sucesso
+      400:
+        description: Dados inválidos ou campos obrigatórios ausentes
     """
-    global chamados, proximo_id
+    dados = request.get_json(silent=True)
 
-    chamado = request.get_json()
-    chamado["id"] = proximo_id
-    chamado["status"] = "aberto"
+    erro = validar_dados(dados, ["titulo", "descricao", "solicitante", "prioridade"])
+    if erro:
+        return {"mensagem": erro}, 400
 
-    chamados.append(chamado)
-    proximo_id += 1
+    db = get_db()
+    with db:
+        cursor = db.execute(
+            "INSERT INTO chamados (titulo, descricao, solicitante, prioridade) "
+            "VALUES (?, ?, ?, ?)",
+            (
+                dados["titulo"].strip(),
+                dados["descricao"].strip(),
+                dados["solicitante"].strip(),
+                dados["prioridade"].strip(),
+            ),
+        )
 
-    return chamado, 201
+    chamado = db.execute(
+        "SELECT * FROM chamados WHERE id = ?",
+        (cursor.lastrowid,),
+    ).fetchone()
+
+    return dict(chamado), 201
 
 
 @app.get("/chamados")
 def read_chamados():
     """Listar Chamados Cadastrados
-    Essa rota lista todos os chamados cadastrados na API.
+    Essa rota lista todos os chamados cadastrados no banco de dados SQLite.
     ---
     tags:
       - Chamados
@@ -101,8 +128,9 @@ def read_chamados():
               prioridade: media
               status: aberto
     """
-    global chamados
-    return chamados, 200
+    db = get_db()
+    linhas = db.execute("SELECT * FROM chamados ORDER BY id").fetchall()
+    return [dict(linha) for linha in linhas], 200
 
 
 @app.get("/chamados/<int:chamado_id>")
@@ -124,19 +152,22 @@ def read_chamado_by_id(chamado_id):
       404:
         description: Chamado não encontrado
     """
-    for chamado in chamados:
-        if chamado["id"] == chamado_id:
-            return chamado, 200
+    db = get_db()
+    chamado = db.execute(
+        "SELECT * FROM chamados WHERE id = ?",
+        (chamado_id,),
+    ).fetchone()
 
-    return {
-        "mensagem": "Chamado não encontrado"
-    }, 404
+    if chamado is None:
+        return {"mensagem": "Chamado não encontrado"}, 404
+
+    return dict(chamado), 200
 
 
 @app.put("/chamados/<int:chamado_id>")
 def update_chamado(chamado_id):
     """Atualizar Chamado pelo ID
-    Essa rota atualiza o chamado com o ID especificado, preservando o ID.
+    Essa rota atualiza os dados do chamado com o ID especificado, preservando o ID.
     ---
     tags:
       - Chamados
@@ -171,25 +202,50 @@ def update_chamado(chamado_id):
     responses:
       200:
         description: Chamado atualizado com sucesso
+      400:
+        description: Dados inválidos ou campos obrigatórios ausentes
       404:
         description: Chamado não encontrado
     """
-    for indice, chamado in enumerate(chamados):
-        if chamado["id"] == chamado_id:
-            dados = request.get_json()
-            dados["id"] = chamado_id
-            chamados[indice] = dados
-            return dados, 200
+    dados = request.get_json(silent=True)
 
-    return {
-        "mensagem": "Chamado não encontrado"
-    }, 404
+    erro = validar_dados(
+        dados, ["titulo", "descricao", "solicitante", "prioridade", "status"]
+    )
+    if erro:
+        return {"mensagem": erro}, 400
+
+    db = get_db()
+    with db:
+        cursor = db.execute(
+            "UPDATE chamados "
+            "SET titulo = ?, descricao = ?, solicitante = ?, prioridade = ?, status = ? "
+            "WHERE id = ?",
+            (
+                dados["titulo"].strip(),
+                dados["descricao"].strip(),
+                dados["solicitante"].strip(),
+                dados["prioridade"].strip(),
+                dados["status"].strip(),
+                chamado_id,
+            ),
+        )
+
+    if cursor.rowcount == 0:
+        return {"mensagem": "Chamado não encontrado"}, 404
+
+    chamado = db.execute(
+        "SELECT * FROM chamados WHERE id = ?",
+        (chamado_id,),
+    ).fetchone()
+
+    return dict(chamado), 200
 
 
 @app.delete("/chamados/<int:chamado_id>")
 def delete_chamado(chamado_id):
     """Deletar Chamado pelo ID
-    Essa rota remove o chamado com o ID especificado.
+    Essa rota remove o chamado com o ID especificado do banco de dados.
     ---
     tags:
       - Chamados
@@ -205,11 +261,14 @@ def delete_chamado(chamado_id):
       404:
         description: Chamado não encontrado
     """
-    for indice, chamado in enumerate(chamados):
-        if chamado["id"] == chamado_id:
-            chamados.pop(indice)
-            return "", 204
+    db = get_db()
+    with db:
+        cursor = db.execute(
+            "DELETE FROM chamados WHERE id = ?",
+            (chamado_id,),
+        )
 
-    return {
-        "mensagem": "Chamado não encontrado"
-    }, 404
+    if cursor.rowcount == 0:
+        return {"mensagem": "Chamado não encontrado"}, 404
+
+    return "", 204
